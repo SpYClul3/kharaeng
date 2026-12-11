@@ -18,7 +18,7 @@
 :root{
   --bg:#0f1218;--panel:#181c25;--panel2:#202634;--line:#2b3343;--text:#e8ecf3;--muted:#8f9bb0;
   --accent:#4cc2ff;--work:#2ecc8f;--sick:#f5b942;--leave:#a78bfa;--absent:#ff6b6b;--off:#4b5568;
-  --ot1:#ff9f43;--ot2:#ff5e8a;
+  --ot1:#ff9f43;--ot2:#ff5e8a;--hol:#e879f9;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:calc(80px + env(safe-area-inset-bottom));padding-top:env(safe-area-inset-top);font-size:15px;-webkit-tap-highlight-color:transparent}
@@ -60,6 +60,8 @@ button.sm{padding:5px 10px;font-size:13px}
 .day.s-vac{background:rgba(76,194,255,.18);color:#cdeeff}
 .day.s-absent{background:rgba(255,107,107,.18);color:#ffc9c9}
 .day.s-off{background:rgba(75,85,104,.35);color:#aab3c3}
+.day.s-hol{background:rgba(232,121,249,.18);color:#f5d0fe}
+.day.s-hwork{background:linear-gradient(135deg,rgba(46,204,143,.22) 50%,rgba(232,121,249,.24) 50%);color:#f0e6ff}
 .ot{position:absolute;top:3px;right:4px;width:8px;height:8px;border-radius:50%}
 .ot.o1{background:var(--ot1)}.ot.o2{background:var(--ot2)}
 .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px;color:var(--muted)}
@@ -97,7 +99,7 @@ details input{background:var(--panel)}
 .muted{color:var(--muted);font-size:13px}
 .actions{display:flex;gap:8px;margin-top:16px}
 .actions .primary{flex:1}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2a3242;padding:9px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2a3242;padding:9px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;width:max-content;max-width:92vw;text-align:center}
 .toast.on{opacity:1}
 .preview{font-size:13px;color:var(--muted);margin-top:10px}
 textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
@@ -109,6 +111,9 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
 .ex-item{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);gap:8px}
 .ex-item .amt{font-family:'Kanit';margin-left:auto}
 .ex-item .amt.neg{color:var(--absent)}.ex-item .amt.pos{color:var(--work)}
+.notice{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--sick);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.55}
+.notice.bad{border-left-color:var(--absent)}
+.notice .row{margin-top:10px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -117,6 +122,7 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
     <h1>⏱️ บันทึกงาน<span> & เงินเดือน</span></h1>
     <div class="who" id="who"></div>
   </header>
+  <div id="notice"></div>
 
   <!-- ปฏิทิน -->
   <section class="view on" id="v-cal">
@@ -135,6 +141,8 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
         <span><i style="background:var(--accent)"></i>พักร้อน</span>
         <span><i style="background:var(--absent)"></i>ขาด</span>
         <span><i style="background:var(--off)"></i>หยุด</span>
+        <span><i style="background:var(--hol)"></i>นักขัตฤกษ์</span>
+        <span><i style="background:linear-gradient(135deg,var(--work) 50%,var(--hol) 50%)"></i>ทำงานวันหยุด</span>
         <span><i style="background:var(--ot1);border-radius:50%"></i>OT ถึง 20.20</span>
         <span><i style="background:var(--ot2);border-radius:50%"></i>OT ถึง 21.20</span>
         <span><b style="color:var(--sick);font-weight:400">฿</b> ปรับเงินรายวัน</span>
@@ -200,6 +208,8 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
       <div class="row"><div><label class="f">OT ถึง 20.20 = กี่ ชม.</label><input type="number" step="0.25" id="r_ot1"></div>
       <div><label class="f">OT ถึง 21.20 = กี่ ชม.</label><input type="number" step="0.25" id="r_ot2"></div></div>
       <p class="muted" style="margin-top:4px">เลิก 17.00 พัก 20 นาที เริ่ม OT 17.20</p>
+      <div class="row"><div><label class="f">ค่า OT วันหยุด / ชม. (ว่าง = 3 เท่า)</label><input type="number" inputmode="decimal" id="r_hotRate" placeholder="อัตโนมัติ"></div><div></div></div>
+      <p class="muted" style="margin-top:4px">วันหยุดนักขัตฤกษ์ (ไม่ได้ทำงาน) ได้ค่าแรง 1 เท่า · ทำงานวันหยุด ได้ค่าแรง 2 เท่า · OT วันหยุด 3 เท่าของค่าแรงต่อชั่วโมง (ค่าแรง ÷ 8)</p>
 
       <label class="f" style="color:var(--text);margin-top:14px">🍚 ค่าข้าว & ค่ารถ</label>
       <div class="row"><div><label class="f">ค่าข้าว / วันที่มา</label><input type="number" inputmode="decimal" id="r_meal"></div>
@@ -211,7 +221,7 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
 
       <label class="f" style="color:var(--text);margin-top:14px">🏥 ประกันสังคม</label>
       <div class="row"><div><label class="f">อัตรา (%)</label><input type="number" step="0.1" id="r_ssoRate"></div>
-      <div><label class="f">คิดจาก</label><select id="r_ssoOT"><option value="0">ค่าแรงอย่างเดียว</option><option value="1">ค่าแรง + OT</option></select></div></div>
+      <div><label class="f">คิดจาก</label><select id="r_ssoOT"><option value="0">ค่าแรงอย่างเดียว</option><option value="1">ค่าแรง + OT (รวมเงินทำงานวันหยุด)</option></select></div></div>
       <div class="row"><div><label class="f">หักขั้นต่ำ / เดือน</label><input type="number" id="r_ssoMin"></div>
       <div><label class="f">หักสูงสุด / เดือน</label><input type="number" id="r_ssoMax"></div></div>
       <p class="muted" style="margin-top:4px">ปี 2569: เพดานค่าจ้าง 17,500 → หักสูงสุด 875 บาท</p>
@@ -283,14 +293,15 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
 
 <script>
 const KEY='attpay_me_v1';
-const ST={work:'มาทำงาน',sick:'ลาป่วย',leave:'ลากิจ',hm:'ลากิจครึ่งเช้า',ha:'ลากิจครึ่งบ่าย',vac:'ลาพักร้อน',absent:'ขาด',off:'หยุด'};
+const ST={work:'มาทำงาน',sick:'ลาป่วย',leave:'ลากิจ',hm:'ลากิจครึ่งเช้า',ha:'ลากิจครึ่งบ่าย',vac:'ลาพักร้อน',absent:'ขาด',off:'หยุด',hol:'นักขัตฤกษ์',hwork:'ทำงานวันหยุด'};
+const STD={hol:'หยุด ได้ค่าแรง 1 เท่า',hwork:'ได้ค่าแรง 2 เท่า'};
 const OTL={0:{n:'ไม่มี OT',d:'8.00–17.00'},1:{n:'OT ถึง 20.20',d:'8.00–20.20'},2:{n:'OT ถึง 21.20',d:'8.00–21.20'}};
 const MONTHS=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const MS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const DOW=['อา','จ','อ','พ','พฤ','ศ','ส'];
 const DAYN=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
-const RF=['wage','otRate','ot1','ot2','meal','travel','otMeal','halfMeal','halfTravel','ssoRate','ssoOT','ssoMin','ssoMax','paidSick','paidLeave','paidVac'];
-const DEF_R={wage:400,otRate:'',ot1:3,ot2:4,meal:50,travel:60,otMeal:40,halfMeal:'',halfTravel:'',ssoRate:5,ssoOT:0,ssoMin:83,ssoMax:875,paidSick:1,paidLeave:0,paidVac:1};
+const RF=['wage','otRate','ot1','ot2','meal','travel','otMeal','halfMeal','halfTravel','ssoRate','ssoOT','ssoMin','ssoMax','paidSick','paidLeave','paidVac','hotRate'];
+const DEF_R={wage:400,otRate:'',ot1:3,ot2:4,meal:50,travel:60,otMeal:40,halfMeal:'',halfTravel:'',ssoRate:5,ssoOT:0,ssoMin:83,ssoMax:875,paidSick:1,paidLeave:0,paidVac:1,hotRate:''};
 const DEF_G={name:'',cut:25,week:6};
 const FIRST='0000-00';
 
@@ -305,25 +316,80 @@ function migrate(d){
   out.rateHist.sort((a,b)=>a.from<b.from?-1:1);
   return out;
 }
-let db;
-try{db=migrate(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-if(!db)db=migrate({});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('บันทึกในเครื่องไม่ได้ — สำรองข้อมูลไว้ด้วย')}}
+/* ---- ตรวจข้อมูล (ไฟล์สำรอง / ข้อมูลในเครื่อง) — รับเฉพาะรูปแบบที่แอปนี้สร้าง ---- */
+const BLANK_OK=['otRate','halfMeal','halfTravel','hotRate'];
+const isObj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const isNum=v=>typeof v==='number'?isFinite(v):typeof v==='string'&&v.trim()!==''&&isFinite(+v);
+const PKEY=/^(0000-00|\d{4}-(0[1-9]|1[0-2]))$/,DKEY=/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+function bad(t){throw new Error(t)}
+function cleanDb(d,strict){
+  if(!isObj(d)||(strict&&!isObj(d.records))||(d.records!=null&&!isObj(d.records)))bad('ไม่ใช่ไฟล์สำรองของแอปนี้');
+  if(d.extras!=null&&!isObj(d.extras))bad('รายการเพิ่ม/หักไม่ถูกต้อง');
+  if(d.settings!=null&&!isObj(d.settings))bad('ข้อมูลของฉันไม่ถูกต้อง');
+  if(d.rateHist!=null&&(!Array.isArray(d.rateHist)||d.rateHist.some(h=>!isObj(h)||(h.r!=null&&!isObj(h.r)))))bad('ประวัติอัตราไม่ถูกต้อง');
+  const m=migrate(d),out={settings:{},rateHist:[],records:{},extras:{}};
+  const s=d.settings||{};
+  if(s.name!=null&&typeof s.name!=='string'&&typeof s.name!=='number')bad('ชื่อไม่ถูกต้อง');
+  const cut=Math.round(m.settings.cut);
+  out.settings={name:String(m.settings.name).slice(0,100),cut:cut>=1&&cut<=31?cut:25,week:isNum(m.settings.week)?+m.settings.week:6};
+  for(const[k,x]of Object.entries(m.records)){
+    if(!DKEY.test(k)||!isObj(x))bad('วันที่ในข้อมูลไม่ถูกต้อง');
+    if(typeof x.s!=='string'||!/^[a-z]{1,12}$/.test(x.s)||x.s in Object.prototype)bad('สถานะในข้อมูลไม่ถูกต้อง');
+    const r={s:x.s};
+    if(x.ot!=null){const o=+x.ot;if(!isNum(x.ot)||![0,1,2].includes(o))bad('OT ในข้อมูลไม่ถูกต้อง');r.ot=o}
+    if(x.note!=null){if(typeof x.note!=='string')bad('หมายเหตุในข้อมูลไม่ถูกต้อง');r.note=x.note}
+    for(const f of['meal','travel','otMeal'])if(x[f]!=null){if(!isNum(x[f]))bad('ตัวเลขในข้อมูลไม่ถูกต้อง');r[f]=+x[f]}
+    out.records[k]=r}
+  for(const[k,a]of Object.entries(m.extras)){
+    if(!PKEY.test(k)||!Array.isArray(a))bad('รายการเพิ่ม/หักไม่ถูกต้อง');
+    const list=a.map(e=>{if(!isObj(e)||typeof e.label!=='string'||!isNum(e.amt)||!(typeof e.id==='string'||typeof e.id==='number')||!/^[A-Za-z0-9_-]{1,40}$/.test(String(e.id)))bad('รายการเพิ่ม/หักไม่ถูกต้อง');
+      return{id:String(e.id),label:e.label.slice(0,200),amt:+e.amt}}).filter(e=>e.amt);
+    if(list.length)out.extras[k]=list}
+  for(const h of m.rateHist){
+    if(typeof h.from!=='string'||!PKEY.test(h.from))bad('ประวัติอัตราไม่ถูกต้อง');
+    const r={};
+    for(const f of RF){const v=h.r[f];
+      if(v===''||v==null)r[f]=BLANK_OK.includes(f)?'':(v==null?DEF_R[f]:0);
+      else if(isNum(v))r[f]=+v;
+      else bad('อัตราเงินในข้อมูลไม่ถูกต้อง')}
+    out.rateHist.push({from:h.from,r})}
+  if(!out.rateHist.length)bad('ไม่มีอัตราเงิน');
+  out.rateHist[0].from=FIRST;
+  return out}
+
+/* ---- โหลดข้อมูล: ถ้าข้อมูลเดิมเสีย ห้ามล้าง/บันทึกทับ — เก็บสำเนาไว้ชื่อใหม่ก่อน ---- */
+const LASTBK=KEY+'_lastbk',SNOOZE=KEY+'_bksnooze',BK_DAYS=14;
+let db,badRaw=null,badKey=null,holdSave=false;
+(()=>{let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
+  if(raw!=null){try{db=cleanDb(JSON.parse(raw))}catch(e){db=null}}
+  if(db)return;
+  db=migrate({});if(raw==null)return;
+  badRaw=raw;
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+    if(k&&k.indexOf(KEY+'_corrupt_')===0&&localStorage.getItem(k)===raw){badKey=k;break}}}catch(e){}
+  if(!badKey){const k=KEY+'_corrupt_'+Date.now();try{localStorage.setItem(k,raw);badKey=k}catch(e){}}
+  holdSave=!badKey; // เก็บสำเนาไม่ได้ (เครื่องเต็ม) → ยังไม่บันทึกทับจนกว่าผู้ใช้จะเลือกเอง
+})();
+function save(){if(holdSave){toast('ยังไม่บันทึก — ข้อมูลเดิมเสียและยังไม่ได้เก็บสำเนา ดูกล่องแจ้งเตือนด้านบน',4000);return}
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('บันทึกในเครื่องไม่ได้ — สำรองข้อมูลไว้ด้วย')}}
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:2});
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>v===''||v==null?null:+v;
-let tt;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2000)}
+let tt;function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms||2000)}
 function confirmBtn(b,label,fn){if(b.dataset.sure){delete b.dataset.sure;b.textContent=b.dataset.orig;fn();return}
   b.dataset.orig=b.textContent;b.dataset.sure=1;b.textContent=label;setTimeout(()=>{if(b.dataset.sure){delete b.dataset.sure;b.textContent=b.dataset.orig}},3000)}
 
 /* ---- รอบเงินเดือน ---- */
 function cutDate(y,m){const last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(+db.settings.cut||31,last))}
 function period(y,m){const end=cutDate(y,m),start=addD(cutDate(y,m-1),1);return{y:end.getFullYear(),m:end.getMonth(),start,end}}
-function periodOf(d){let p=period(d.getFullYear(),d.getMonth());if(d>p.end)p=period(d.getFullYear(),d.getMonth()+1);return p}
+function periodOf(d){const day=new Date(d.getFullYear(),d.getMonth(),d.getDate()); // เทียบเฉพาะวันที่ ไม่สนเวลา (วันตัดรอบทั้งวันยังอยู่รอบเดิม)
+  let p=period(day.getFullYear(),day.getMonth());if(day>p.end)p=period(day.getFullYear(),day.getMonth()+1);return p}
 const pk=p=>`${p.y}-${String(p.m+1).padStart(2,'0')}`;
 const pkLabel=k=>{if(k===FIRST)return'เริ่มต้น';const[y,m]=k.split('-').map(Number);return`รอบ ${MS[m-1]} ${String(y+543).slice(2)}`};
 let P=periodOf(new Date());
@@ -335,34 +401,40 @@ const pRange=p=>`${p.start.getDate()} ${MS[p.start.getMonth()]} – ${p.end.getD
 function rateEntry(key){let e=db.rateHist[0];for(const h of db.rateHist){if(h.from<=key)e=h}return e}
 function ratesFor(key){const e=rateEntry(key),r={...DEF_R,...e.r};const o={};RF.forEach(f=>o[f]=r[f]===''?'':+r[f]||0);
   o.hMeal=r.halfMeal===''||r.halfMeal==null?o.meal/2:+r.halfMeal;o.hTravel=r.halfTravel===''||r.halfTravel==null?o.travel/2:+r.halfTravel;
-  o.otRateAuto=r.otRate===''||r.otRate==null;o.otRate=o.otRateAuto?o.wage/8*1.5:+r.otRate;o.from=e.from;return o}
+  o.otRateAuto=r.otRate===''||r.otRate==null;o.otRate=o.otRateAuto?o.wage/8*1.5:+r.otRate;
+  o.hotRateAuto=r.hotRate===''||r.hotRate==null;o.hotRate=o.hotRateAuto?o.wage/8*3:+r.hotRate;o.from=e.from;return o}
 
 /* ---- เงินรายวัน ---- */
-const canOT=s=>s==='work'||s==='hm'; // ลาเช้า กลับมาทำบ่าย ทำ OT ต่อได้
-const workFrac=s=>s==='work'?1:(s==='hm'||s==='ha')?0.5:0;
+const canOT=s=>s==='work'||s==='hm'||s==='hwork'; // ลาเช้า กลับมาทำบ่าย ทำ OT ต่อได้
+const workFrac=s=>s==='work'||s==='hwork'?1:(s==='hm'||s==='ha')?0.5:0;
+// วันหยุด (ค่าแรงรายวัน): นักขัตฤกษ์ไม่ได้ทำงาน = 1 เท่า, ทำงานวันหยุด = 2 เท่า, OT วันหยุด = 3 เท่าของค่าแรงต่อชั่วโมง
 function dayPay(x,r){
-  const f=workFrac(x.s);
-  const wf=f||((x.s==='sick'&&r.paidSick)||(x.s==='leave'&&r.paidLeave)||(x.s==='vac'&&r.paidVac)?1:0);
-  const hasOT=canOT(x.s)&&x.ot>0, otH=hasOT?(x.ot==1?r.ot1:r.ot2):0;
+  const f=workFrac(x.s),hw=x.s==='hwork';
+  const wf=hw?0:f||((x.s==='sick'&&r.paidSick)||(x.s==='leave'&&r.paidLeave)||(x.s==='vac'&&r.paidVac)?1:0);
+  const hp=x.s==='hol'?1:hw?2:0,hpay=hp*r.wage;
+  const hasOT=canOT(x.s)&&x.ot>0, hrs=hasOT?(x.ot==1?r.ot1:r.ot2):0, otH=hw?0:hrs, hotH=hw?hrs:0;
   const dm=f===1?r.meal:f?r.hMeal:0, dt=f===1?r.travel:f?r.hTravel:0;
   const meal=f?(num(x.meal)??dm):0, travel=f?(num(x.travel)??dt):0;
   const otMeal=hasOT?(num(x.otMeal)??r.otMeal):0;
   const adj=f&&(num(x.meal)!=null||num(x.travel)!=null||(hasOT&&num(x.otMeal)!=null));
-  return{f,wf,wage:wf*r.wage,otH,ot:otH*r.otRate,meal,travel,otMeal,hasOT,adj,total:wf*r.wage+otH*r.otRate+meal+travel+otMeal};
+  return{f,wf,wage:wf*r.wage,hp,hpay,otH,ot:otH*r.otRate,hotH,hot:hotH*r.hotRate,meal,travel,otMeal,hasOT,adj,
+    total:wf*r.wage+hpay+otH*r.otRate+hotH*r.hotRate+meal+travel+otMeal};
 }
 
 function calc(p){
   const key=pk(p),r=ratesFor(key),c={};Object.keys(ST).forEach(k=>c[k]=0);c.ot1=c.ot2=0;
-  const L={base:0,ot:0,meal:0,travel:0,otMeal:0};let paidDays=0,workDays=0,otHours=0,adjDays=0;
+  const L={base:0,hol:0,hwork:0,ot:0,hot:0,meal:0,travel:0,otMeal:0};let paidDays=0,workDays=0,otHours=0,hotHours=0,adjDays=0;
   for(let d=new Date(p.start);d<=p.end;d=addD(d,1)){const x=db.records[ymd(d)];if(!x||!ST[x.s])continue;c[x.s]++;
-    const v=dayPay(x,r);paidDays+=v.wf;workDays+=v.f;otHours+=v.otH;if(v.adj)adjDays++;
+    const v=dayPay(x,r);paidDays+=v.wf;workDays+=v.f;otHours+=v.otH;hotHours+=v.hotH;if(v.adj)adjDays++;
     if(v.hasOT){x.ot==1?c.ot1++:c.ot2++}
-    L.base+=v.wage;L.ot+=v.ot;L.meal+=v.meal;L.travel+=v.travel;L.otMeal+=v.otMeal}
+    L.base+=v.wage;L.ot+=v.ot;L.hot+=v.hot;L.meal+=v.meal;L.travel+=v.travel;L.otMeal+=v.otMeal;
+    if(x.s==='hol')L.hol+=v.hpay;else L.hwork+=v.hpay}
   const ex=db.extras[key]||[];const exAdd=ex.filter(e=>e.amt>0).reduce((a,e)=>a+e.amt,0),exDed=ex.filter(e=>e.amt<0).reduce((a,e)=>a-e.amt,0);
-  const gross=L.base+L.ot+L.meal+L.travel+L.otMeal+exAdd;
-  const ssoBase=L.base+(r.ssoOT?L.ot:0);
+  const gross=L.base+L.hol+L.hwork+L.ot+L.hot+L.meal+L.travel+L.otMeal+exAdd;
+  // ประกันสังคม: ค่าแรงวันหยุดนักขัตฤกษ์นับเป็นค่าแรง ส่วนเงินทำงานวันหยุดและ OT วันหยุดนับเมื่อเลือก "ค่าแรง + OT"
+  const ssoBase=L.base+L.hol+(r.ssoOT?L.ot+L.hwork+L.hot:0);
   let sso=0;if(ssoBase>0){sso=Math.round(ssoBase*r.ssoRate/100);sso=Math.max(sso,r.ssoMin);if(r.ssoMax)sso=Math.min(sso,r.ssoMax)}
-  return{key,c,r,paidDays,workDays,otHours,otDays:c.ot1+c.ot2,adjDays,L,ex,exAdd,exDed,gross,ssoBase,sso,net:gross-sso-exDed};
+  return{key,c,r,paidDays,workDays,otHours,hotHours,otDays:c.ot1+c.ot2,adjDays,L,ex,exAdd,exDed,gross,ssoBase,sso,net:gross-sso-exDed};
 }
 
 /* ---- หน้าจอ ---- */
@@ -374,24 +446,28 @@ function renderCal(){
   let h=DOW.map(d=>`<div class="dow">${d}</div>`).join('');
   for(let i=0;i<P.start.getDay();i++)h+='<div class="day empty"></div>';
   for(let d=new Date(P.start);d<=P.end;d=addD(d,1)){const k=ymd(d),x=db.records[k];
-    const cls='day'+(k===t?' today':'')+(x?' s-'+x.s:'');
-    const tag=x?(x.s==='work'?(x.ot?'OT':'มา'):x.s==='hm'?'กิจเช้า':x.s==='ha'?'กิจบ่าย':(ST[x.s]||'').replace('ลา','')):'';
+    const cls='day'+(k===t?' today':'')+(x?' s-'+esc(x.s):'');
+    const tag=x?(x.s==='work'?(x.ot?'OT':'มา'):x.s==='hm'?'กิจเช้า':x.s==='ha'?'กิจบ่าย':x.s==='hol'?'นักขัตฯ':x.s==='hwork'?'ทำ×2':(ST[x.s]||'').replace('ลา','')):'';
     const ml=(d.getDate()===1||+d===+P.start)?`<span class="m">${MS[d.getMonth()]}</span>`:'';
     const v=x?dayPay(x,r):null;
-    h+=`<div class="${cls}" data-k="${k}">${ml}${v&&v.hasOT?`<span class="ot o${x.ot}"></span>`:''}<span class="n">${d.getDate()}</span><span class="t">${tag}</span>${v&&v.adj?'<span class="adj">฿</span>':''}</div>`}
+    h+=`<div class="${cls}" data-k="${k}">${ml}${v&&v.hasOT?`<span class="ot o${esc(x.ot)}"></span>`:''}<span class="n">${d.getDate()}</span><span class="t">${tag}</span>${v&&v.adj?'<span class="adj">฿</span>':''}</div>`}
   $('grid').innerHTML=h;
   const c=calc(P);
   $('miniStats').innerHTML=[[fmt(c.workDays),'วันมาทำงาน'],[c.otDays,'วันที่มี OT'],[fmt(c.otHours),'ชม. OT'],[c.c.sick,'ลาป่วย'],
     [c.c.leave,'ลากิจ'],[c.c.hm+c.c.ha,'กิจครึ่งวัน'],[c.c.vac,'พักร้อน'],[c.c.absent,'ขาด']]
+    .concat(c.c.hol||c.c.hwork?[[c.c.hol,'นักขัตฤกษ์'],[c.c.hwork,'ทำงานวันหยุด']]:[])
     .map(([v,l])=>`<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
   $('miniTotal').textContent=fmt(c.net)+' ฿';
 }
 
-function dayTxt(c,full,half){const h=c.c.hm+c.c.ha,w=c.c.work;return `${w} วัน × ${fmt(full)}`+(h?` + ครึ่งวัน ${h} × ${fmt(half)}`:'')}
+function dayTxt(c,full,half){const h=c.c.hm+c.c.ha,w=c.c.work+c.c.hwork;return `${w} วัน × ${fmt(full)}`+(h?` + ครึ่งวัน ${h} × ${fmt(half)}`:'')}
 function renderSum(){
   const c=calc(P),r=c.r,adjNote=c.adjDays?` <span class="tag">ปรับรายวัน ${c.adjDays} วัน</span>`:'';
   const L=[['ค่าแรง',`${fmt(c.paidDays)} วัน × ${fmt(r.wage)}`,c.L.base],
+    ...(c.c.hol?[['ค่าแรงวันหยุดนักขัตฤกษ์',`${c.c.hol} วัน × ${fmt(r.wage)}`,c.L.hol]]:[]),
+    ...(c.c.hwork?[['ค่าทำงานวันหยุด',`${c.c.hwork} วัน × ${fmt(r.wage)} × 2`,c.L.hwork]]:[]),
     ['ค่า OT',`${fmt(c.otHours)} ชม. × ${fmt(r.otRate)}`,c.L.ot],
+    ...(c.hotHours?[['ค่า OT วันหยุด',`${fmt(c.hotHours)} ชม. × ${fmt(r.hotRate)}`,c.L.hot]]:[]),
     ['ค่าข้าว',dayTxt(c,r.meal,r.hMeal)+adjNote,c.L.meal],
     ['ค่าข้าว OT',`${c.otDays} วัน × ${fmt(r.otMeal)}`,c.L.otMeal],
     ['ค่ารถ',dayTxt(c,r.travel,r.hTravel),c.L.travel]];
@@ -401,12 +477,12 @@ function renderSum(){
     `<tr><th>รายรับ</th><th>คิดจาก</th><th class="r">บาท</th></tr>`+
     L.map(l=>`<tr><td>${l[0]}</td><td class="muted">${l[1]}</td><td class="r">${fmt(l[2])}</td></tr>`).join('')+exAddRows+
     `<tr class="sub"><td colspan="2">รวมรายรับ</td><td class="r">${fmt(c.gross)}</td></tr>`+
-    `<tr class="ded"><td>หัก ประกันสังคม</td><td class="muted">${fmt(c.ssoBase)} × ${r.ssoRate}%${r.ssoMax&&c.sso===r.ssoMax?' (เต็มเพดาน)':''}</td><td class="r">−${fmt(c.sso)}</td></tr>`+exDedRows+
+    `<tr class="ded"><td>หัก ประกันสังคม</td><td class="muted">${fmt(c.ssoBase)} × ${esc(r.ssoRate)}%${r.ssoMax&&c.sso===r.ssoMax?' (เต็มเพดาน)':''}</td><td class="r">−${fmt(c.sso)}</td></tr>`+exDedRows+
     `<tr class="sum"><td colspan="2">รับสุทธิ</td><td class="r">${fmt(c.net)}</td></tr>`+
-    `<tr><td colspan="3" class="muted">OT ถึง 20.20: ${c.c.ot1} วัน · OT ถึง 21.20: ${c.c.ot2} วัน · ลาป่วย ${c.c.sick} · ลากิจ ${c.c.leave} · กิจครึ่งเช้า ${c.c.hm} · กิจครึ่งบ่าย ${c.c.ha} · พักร้อน ${c.c.vac} · ขาด ${c.c.absent}<br>ใช้อัตรา: ${pkLabel(r.from)}${r.from===FIRST?'':' เป็นต้นไป'}</td></tr>`;
-  $('exList').innerHTML=c.ex.length?c.ex.map(e=>`<div class="ex-item"><span>${esc(e.label)}</span><span class="amt ${e.amt<0?'neg':'pos'}">${e.amt<0?'−':'+'}${fmt(Math.abs(e.amt))}</span><button class="danger sm" data-exdel="${e.id}">ลบ</button></div>`).join(''):'<p class="muted">ยังไม่มีรายการ</p>';
+    `<tr><td colspan="3" class="muted">OT ถึง 20.20: ${c.c.ot1} วัน · OT ถึง 21.20: ${c.c.ot2} วัน · ลาป่วย ${c.c.sick} · ลากิจ ${c.c.leave} · กิจครึ่งเช้า ${c.c.hm} · กิจครึ่งบ่าย ${c.c.ha} · พักร้อน ${c.c.vac} · ขาด ${c.c.absent}${c.c.hol||c.c.hwork?` · นักขัตฤกษ์ ${c.c.hol} · ทำงานวันหยุด ${c.c.hwork}`:''}<br>ใช้อัตรา: ${esc(pkLabel(r.from))}${r.from===FIRST?'':' เป็นต้นไป'}</td></tr>`;
+  $('exList').innerHTML=c.ex.length?c.ex.map(e=>`<div class="ex-item"><span>${esc(e.label)}</span><span class="amt ${e.amt<0?'neg':'pos'}">${e.amt<0?'−':'+'}${fmt(Math.abs(e.amt))}</span><button class="danger sm" data-exdel="${esc(e.id)}">ลบ</button></div>`).join(''):'<p class="muted">ยังไม่มีรายการ</p>';
   let rows='';for(let i=0;i<6;i++){const p=period(P.y,P.m-i),x=calc(p);
-    rows+=`<tr><td>${MS[p.m]} ${String(p.y+543).slice(2)}</td><td class="r">${fmt(x.workDays)}</td><td class="r">${fmt(x.otHours)}</td><td class="r">${fmt(x.gross)}</td><td class="r">${fmt(x.sso+x.exDed)}</td><td class="r">${fmt(x.net)}</td></tr>`}
+    rows+=`<tr><td>${MS[p.m]} ${String(p.y+543).slice(2)}</td><td class="r">${fmt(x.workDays)}</td><td class="r">${fmt(x.otHours+x.hotHours)}</td><td class="r">${fmt(x.gross)}</td><td class="r">${fmt(x.sso+x.exDed)}</td><td class="r">${fmt(x.net)}</td></tr>`}
   $('hist').innerHTML=`<tr><th>รอบ</th><th class="r">มา</th><th class="r">ชม.OT</th><th class="r">รายรับ</th><th class="r">หัก</th><th class="r">สุทธิ</th></tr>`+rows;
 }
 
@@ -421,7 +497,7 @@ $('exList').onclick=e=>{const b=e.target.closest('[data-exdel]');if(!b)return;
 function csv(){const r=ratesFor(pk(P)),q=v=>`"${String(v).replace(/"/g,'""')}"`;
   const out=[['วันที่','สถานะ','OT','ชม.OT','ค่าแรง','ค่า OT','ค่าข้าว','ค่ารถ','ค่าข้าว OT','รวมวันนี้','หมายเหตุ'].join(',')];
   for(let d=new Date(P.start);d<=P.end;d=addD(d,1)){const x=db.records[ymd(d)];if(!x||!ST[x.s])continue;const v=dayPay(x,r);
-    out.push([ymd(d),ST[x.s],v.hasOT?OTL[x.ot].d:'',v.otH,v.wage,v.ot,v.meal,v.travel,v.otMeal,v.total,x.note||''].map(q).join(','))}
+    out.push([ymd(d),ST[x.s],v.hasOT?OTL[x.ot].d:'',v.otH+v.hotH,v.wage+v.hpay,v.ot+v.hot,v.meal,v.travel,v.otMeal,v.total,x.note||''].map(q).join(','))}
   const t=calc(P);out.push('');t.ex.forEach(e=>out.push([e.amt>0?'เพิ่ม':'หัก',e.label,Math.abs(e.amt)].map(q).join(',')));
   out.push(['รวมรายรับ',t.gross].map(q).join(','),['ประกันสังคม',t.sso].map(q).join(','),['รับสุทธิ',t.net].map(q).join(','));
   return out.join('\n')}
@@ -439,9 +515,9 @@ function openSheet(k){shK=k;const x=db.records[k];shS=x?.s||'work';shOT=x?.ot||0
   $('shDel').style.visibility=x?'visible':'hidden';drawChips();$('sheetBg').classList.add('on')}
 function draft(){return{s:shS,ot:canOT(shS)?shOT:0,meal:num($('adMeal').value),travel:num($('adTravel').value),otMeal:num($('adOtMeal').value)}}
 function drawChips(){const r=shR;
-  $('stChips').innerHTML=Object.entries(ST).map(([k,v])=>`<button class="chip ${shS===k?'on':''}" data-s="${k}">${v}</button>`).join('');
+  $('stChips').innerHTML=Object.entries(ST).map(([k,v])=>`<button class="chip ${shS===k?'on':''}" data-s="${esc(k)}">${esc(v)}${STD[k]?`<small>${esc(STD[k])}</small>`:''}</button>`).join('');
   $('otBox').style.display=canOT(shS)?'block':'none';
-  $('otChips').innerHTML=[0,1,2].map(i=>`<button class="chip ${shOT==i?'on':''}" data-o="${i}">${OTL[i].n}<small>${OTL[i].d}${i?` · ${i==1?r.ot1:r.ot2} ชม.`:''}</small></button>`).join('');
+  $('otChips').innerHTML=[0,1,2].map(i=>`<button class="chip ${shOT==i?'on':''}" data-o="${i}">${OTL[i].n}<small>${OTL[i].d}${i?` · ${fmt(i==1?r.ot1:r.ot2)} ชม.${shS==='hwork'?' × 3 เท่า':''}`:''}</small></button>`).join('');
   const f=workFrac(shS);
   $('adjBox').style.display=f?'block':'none';
   $('adOtMealBox').style.visibility=canOT(shS)&&shOT?'visible':'hidden';
@@ -449,7 +525,7 @@ function drawChips(){const r=shR;
   updPrev()}
 function updPrev(){const v=dayPay(draft(),shR);
   $('shPrev').innerHTML=`วันนี้ได้ <b style="color:var(--work)">${fmt(v.total)}</b> บาท (ก่อนหักประกันสังคม)`+
-    (v.total?`<br>ค่าแรง ${fmt(v.wage)}${v.ot?` · OT ${fmt(v.ot)}`:''}${v.meal?` · ข้าว ${fmt(v.meal)}`:''}${v.travel?` · รถ ${fmt(v.travel)}`:''}${v.otMeal?` · ข้าว OT ${fmt(v.otMeal)}`:''}`:'')}
+    (v.total?`<br>ค่าแรง ${fmt(v.wage+v.hpay)}${v.hp===2?' (2 เท่า)':''}${v.ot?` · OT ${fmt(v.ot)}`:''}${v.hot?` · OT วันหยุด ${fmt(v.hot)}`:''}${v.meal?` · ข้าว ${fmt(v.meal)}`:''}${v.travel?` · รถ ${fmt(v.travel)}`:''}${v.otMeal?` · ข้าว OT ${fmt(v.otMeal)}`:''}`:'')}
 ['adMeal','adTravel','adOtMeal'].forEach(id=>$(id).oninput=updPrev);
 $('stChips').onclick=e=>{const b=e.target.closest('[data-s]');if(b){shS=b.dataset.s;if(!canOT(shS))shOT=0;drawChips()}};
 $('otChips').onclick=e=>{const b=e.target.closest('[data-o]');if(b){shOT=+b.dataset.o;drawChips()}};
@@ -473,15 +549,15 @@ function fromOptions(){const now=periodOf(new Date()),keys=new Set();
   return[...keys].sort()}
 function renderRateForm(key){const sel=$('r_from'),cur=pk(periodOf(new Date()));
   sel.innerHTML=fromOptions().map(k=>{const p=k===FIRST?null:period(+k.slice(0,4),+k.slice(5)-1);
-    return`<option value="${k}">${k===FIRST?'เริ่มต้น (ทุกรอบก่อนหน้า)':pkLabel(k)+' ('+pRange(p)+')'}${k===cur?' · รอบปัจจุบัน':''}${db.rateHist.some(h=>h.from===k)?' ✓':''}</option>`}).join('');
+    return`<option value="${esc(k)}">${k===FIRST?'เริ่มต้น (ทุกรอบก่อนหน้า)':esc(pkLabel(k)+' ('+pRange(p)+')')}${k===cur?' · รอบปัจจุบัน':''}${db.rateHist.some(h=>h.from===k)?' ✓':''}</option>`}).join('');
   sel.value=key;const r=rateEntry(key).r;RF.forEach(f=>$('r_'+f).value=r[f]??'')}
 $('r_from').onchange=e=>renderRateForm(e.target.value);
 function renderHist(){const cur=pk(periodOf(new Date()));
   $('rateHist').innerHTML=db.rateHist.slice().reverse().map((h,i,a)=>{const r={...DEF_R,...h.r};const next=a[i-1];
-    const span=next?`ถึง ${pkLabel(prevKey(next.from))}`:'เป็นต้นไป';
-    return`<div class="hist-item"><div><div class="k">${pkLabel(h.from)} ${h.from===FIRST?'':span}${rateEntry(cur)===h?'<span class="tag">ใช้อยู่</span>':''}</div>
-      <div class="muted">ค่าแรง ${fmt(r.wage)} · OT ${r.otRate===''?'อัตโนมัติ':fmt(r.otRate)+'/ชม.'} · ข้าว ${fmt(r.meal)} · รถ ${fmt(r.travel)} · ข้าว OT ${fmt(r.otMeal)} · ครึ่งวัน ข้าว ${r.halfMeal===''?'½':fmt(r.halfMeal)} รถ ${r.halfTravel===''?'½':fmt(r.halfTravel)} · ปกส. ${r.ssoRate}%</div></div>
-      <div class="row" style="flex:0 0 auto"><button class="sm" data-hedit="${h.from}">แก้</button>${db.rateHist.length>1?`<button class="danger sm" data-hdel="${h.from}">ลบ</button>`:''}</div></div>`}).join('')}
+    const span=next?`ถึง ${esc(pkLabel(prevKey(next.from)))}`:'เป็นต้นไป';
+    return`<div class="hist-item"><div><div class="k">${esc(pkLabel(h.from))} ${h.from===FIRST?'':span}${rateEntry(cur)===h?'<span class="tag">ใช้อยู่</span>':''}</div>
+      <div class="muted">ค่าแรง ${fmt(r.wage)} · OT ${r.otRate===''?'อัตโนมัติ':fmt(r.otRate)+'/ชม.'} · ข้าว ${fmt(r.meal)} · รถ ${fmt(r.travel)} · ข้าว OT ${fmt(r.otMeal)} · ครึ่งวัน ข้าว ${r.halfMeal===''?'½':fmt(r.halfMeal)} รถ ${r.halfTravel===''?'½':fmt(r.halfTravel)} · ปกส. ${esc(r.ssoRate)}% · OT วันหยุด ${r.hotRate===''||r.hotRate==null?'อัตโนมัติ':fmt(r.hotRate)+'/ชม.'}</div></div>
+      <div class="row" style="flex:0 0 auto"><button class="sm" data-hedit="${esc(h.from)}">แก้</button>${db.rateHist.length>1?`<button class="danger sm" data-hdel="${esc(h.from)}">ลบ</button>`:''}</div></div>`}).join('')}
 function prevKey(k){const y=+k.slice(0,4),m=+k.slice(5)-1;return pk(period(y,m-1))}
 $('rateHist').onclick=e=>{const ed=e.target.closest('[data-hedit]'),dl=e.target.closest('[data-hdel]');
   if(ed){renderRateForm(ed.dataset.hedit);$('r_from').scrollIntoView({behavior:'smooth',block:'center'})}
@@ -489,22 +565,47 @@ $('rateHist').onclick=e=>{const ed=e.target.closest('[data-hedit]'),dl=e.target.
     if(db.rateHist[0].from!==FIRST)db.rateHist[0].from=FIRST;save();renderSettings();refresh();toast('ลบแล้ว — รอบนั้นใช้อัตราก่อนหน้าแทน')})};
 $('saveGen').onclick=()=>{db.settings.name=$('g_name').value.trim();let c=Math.round(+$('g_cut').value);db.settings.cut=c>=1&&c<=31?c:25;save();P=periodOf(new Date());refresh();renderSettings();toast('บันทึกแล้ว')};
 $('saveRate').onclick=()=>{const key=$('r_from').value,r={};
-  RF.forEach(f=>{const v=$('r_'+f).value;r[f]=['otRate','halfMeal','halfTravel'].includes(f)&&v===''?'':(v===''?0:+v)});
+  RF.forEach(f=>{const v=$('r_'+f).value;r[f]=BLANK_OK.includes(f)&&v===''?'':(v===''?0:+v)});
   const ex=db.rateHist.find(h=>h.from===key);if(ex)ex.r=r;else db.rateHist.push({from:key,r});
   db.rateHist.sort((a,b)=>a.from<b.from?-1:1);save();refresh();renderSettings(key);
   toast(key===FIRST?'บันทึกอัตราเริ่มต้นแล้ว':`ใช้อัตรานี้ตั้งแต่${pkLabel(key)}`)};
 function renderSettings(key){renderGen();renderRateForm(key||rateEntry(pk(periodOf(new Date()))).from);renderHist()}
 
 /* ---- สำรองข้อมูล ---- */
+function markBackup(){lsSet(LASTBK,String(Date.now()));renderNotice()}
 $('bkCopy').onclick=async()=>{const t=JSON.stringify(db);$('bkTxt').value=t;
-  try{await navigator.clipboard.writeText(t);toast('คัดลอกข้อมูลแล้ว')}catch(e){$('bkTxt').select();toast('กดค้างที่กล่องแล้วคัดลอกเอง')}};
-$('bkLoad').onclick=e=>{let d;try{d=migrate(JSON.parse($('bkTxt').value))}catch(_){d=null}
-  if(!d||!$('bkTxt').value.includes('records')){toast('ข้อมูลไม่ถูกต้อง');return}
-  confirmBtn(e.target,'ยืนยัน? (ทับข้อมูลเดิม)',()=>{db=d;save();P=periodOf(new Date());renderSettings();refresh();toast(`กู้แล้ว ${Object.keys(d.records).length} วัน`)})};
+  try{await navigator.clipboard.writeText(t);markBackup();toast('คัดลอกข้อมูลแล้ว')}catch(e){$('bkTxt').select();toast('กดค้างที่กล่องแล้วคัดลอกเอง')}};
+$('bkLoad').onclick=e=>{let d,j;try{j=JSON.parse($('bkTxt').value)}catch(_){toast('ไฟล์สำรองเปิดไม่ได้ (ไม่ใช่ไฟล์ของแอปนี้)',4000);return}
+  try{d=cleanDb(j,true)}catch(x){toast('ไฟล์สำรองไม่ถูกต้อง: '+x.message+' — ไม่ได้กู้',4000);return}
+  confirmBtn(e.target,'ยืนยัน? (ทับข้อมูลเดิม)',()=>{db=d;holdSave=false;badRaw=null;save();renderNotice();P=periodOf(new Date());renderSettings();refresh();toast(`กู้แล้ว ${Object.keys(d.records).length} วัน`)})};
 
 $('bkDown').onclick=()=>{try{const b=new Blob([JSON.stringify(db)],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=`สำรองค่าแรง-${ymd(new Date())}.json`;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('ดาวน์โหลดแล้ว')}catch(e){toast('ดาวน์โหลดไม่ได้ ใช้คัดลอกแทน')}};
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);markBackup();toast('ดาวน์โหลดแล้ว')}catch(e){toast('ดาวน์โหลดไม่ได้ ใช้คัดลอกแทน')}};
+
+/* ---- กล่องแจ้งเตือน: ข้อมูลเดิมเสีย / ถึงเวลาสำรอง ---- */
+function backupDue(){if(!Object.keys(db.records).length)return 0;
+  const now=Date.now(),last=+lsGet(LASTBK)||0,snz=+lsGet(SNOOZE)||0;
+  if(snz>now)return 0;
+  if(!last)return -1;
+  const d=Math.floor((now-last)/864e5);return d>=BK_DAYS?d:0}
+function renderNotice(){const n=$('notice');
+  if(badRaw!=null){n.innerHTML=`<div class="notice bad"><b class="k">⚠️ ข้อมูลเดิมในเครื่องเปิดไม่ได้ (ข้อมูลเสีย)</b><br>`+
+    (badKey?'แอปไม่ได้ลบข้อมูลเดิม — เก็บสำเนาไว้ในเครื่องแล้ว ตอนนี้แสดงหน้าว่างให้ก่อน':
+      'เครื่องเต็ม เก็บสำเนาไม่ได้ แอปจึงยังไม่บันทึกอะไรทับข้อมูลเดิม — กด "คัดลอกข้อมูลเดิม" แล้ววางเก็บในไลน์/โน้ตก่อน')+
+    `<br>ถ้ามีไฟล์สำรอง ไปที่ ⚙️ ตั้งค่า → เปิดไฟล์สำรอง → กู้ข้อมูล<div class="row"><button id="ntCopy">คัดลอกข้อมูลเดิม</button>`+
+    (badKey?'<button id="ntOk">รับทราบ</button>':'<button class="danger" id="ntNew">เริ่มใหม่ (ทับข้อมูลเดิม)</button>')+`</div></div>`;
+    $('ntCopy').onclick=async()=>{$('bkTxt').value=badRaw;try{await navigator.clipboard.writeText(badRaw);toast('คัดลอกข้อมูลเดิมแล้ว')}
+      catch(e){toast('คัดลอกเองจากกล่องในหน้าตั้งค่า',3000);document.querySelector('.tabs [data-v="set"]').click();$('bkTxt').select()}};
+    if($('ntOk'))$('ntOk').onclick=()=>{badRaw=null;renderNotice()};
+    if($('ntNew'))$('ntNew').onclick=e=>confirmBtn(e.target,'แน่ใจ? ข้อมูลเดิมจะหาย',()=>{holdSave=false;badRaw=null;save();renderNotice();toast('เริ่มใหม่แล้ว')});
+    return}
+  const due=backupDue();
+  if(!due){n.innerHTML='';return}
+  n.innerHTML=`<div class="notice"><b class="k">💾 ${due<0?'ยังไม่เคยสำรองข้อมูล':`ไม่ได้สำรองข้อมูลมา ${due} วันแล้ว`}</b><br>ข้อมูลอยู่ในเครื่องนี้เครื่องเดียว ถ้าเครื่องหายหรือล้างเบราว์เซอร์ ข้อมูลจะหายไปด้วย`+
+    `<div class="row"><button class="primary" id="ntBk">⬇ ดาวน์โหลดไฟล์สำรอง</button><button id="ntLater">ไว้ทีหลัง</button></div></div>`;
+  $('ntBk').onclick=()=>$('bkDown').click();
+  $('ntLater').onclick=()=>{lsSet(SNOOZE,String(Date.now()+3*864e5));renderNotice()}}
 $('bkOpen').onclick=()=>$('bkFile').click();
 $('bkFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('bkTxt').value=await f.text();e.target.value='';
   toast('โหลดไฟล์แล้ว — กด "กู้ข้อมูล" เพื่อยืนยัน');$('bkLoad').scrollIntoView({behavior:'smooth',block:'center'})};
@@ -516,7 +617,7 @@ document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-v]')
   if(b.dataset.v==='set')renderSettings();refresh();window.scrollTo(0,0)};
 
 function refresh(){renderHead();renderCal();renderSum()}
-refresh();
+refresh();renderNotice();
 /* ---- แอปบนมือถือ: ใช้ออฟไลน์ + ขอให้เครื่องเก็บข้อมูลถาวร ---- */
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
