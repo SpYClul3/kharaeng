@@ -109,6 +109,9 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
 .ex-item{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);gap:8px}
 .ex-item .amt{font-family:'Kanit';margin-left:auto}
 .ex-item .amt.neg{color:var(--absent)}.ex-item .amt.pos{color:var(--work)}
+.notice{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--sick);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.55}
+.notice.bad{border-left-color:var(--absent)}
+.notice .row{margin-top:10px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -117,6 +120,7 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
     <h1>⏱️ บันทึกงาน<span> & เงินเดือน</span></h1>
     <div class="who" id="who"></div>
   </header>
+  <div id="notice"></div>
 
   <!-- ปฏิทิน -->
   <section class="view on" id="v-cal">
@@ -311,8 +315,8 @@ const isObj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const isNum=v=>typeof v==='number'?isFinite(v):typeof v==='string'&&v.trim()!==''&&isFinite(+v);
 const PKEY=/^(0000-00|\d{4}-(0[1-9]|1[0-2]))$/,DKEY=/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 function bad(t){throw new Error(t)}
-function cleanDb(d){
-  if(!isObj(d)||!isObj(d.records))bad('ไม่ใช่ไฟล์สำรองของแอปนี้');
+function cleanDb(d,strict){
+  if(!isObj(d)||(strict&&!isObj(d.records))||(d.records!=null&&!isObj(d.records)))bad('ไม่ใช่ไฟล์สำรองของแอปนี้');
   if(d.extras!=null&&!isObj(d.extras))bad('รายการเพิ่ม/หักไม่ถูกต้อง');
   if(d.settings!=null&&!isObj(d.settings))bad('ข้อมูลของฉันไม่ถูกต้อง');
   if(d.rateHist!=null&&(!Array.isArray(d.rateHist)||d.rateHist.some(h=>!isObj(h)||(h.r!=null&&!isObj(h.r)))))bad('ประวัติอัตราไม่ถูกต้อง');
@@ -346,10 +350,23 @@ function cleanDb(d){
   out.rateHist[0].from=FIRST;
   return out}
 
-let db;
-try{db=cleanDb(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-if(!db)db=migrate({});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('บันทึกในเครื่องไม่ได้ — สำรองข้อมูลไว้ด้วย')}}
+/* ---- โหลดข้อมูล: ถ้าข้อมูลเดิมเสีย ห้ามล้าง/บันทึกทับ — เก็บสำเนาไว้ชื่อใหม่ก่อน ---- */
+const LASTBK=KEY+'_lastbk',SNOOZE=KEY+'_bksnooze',BK_DAYS=14;
+let db,badRaw=null,badKey=null,holdSave=false;
+(()=>{let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
+  if(raw!=null){try{db=cleanDb(JSON.parse(raw))}catch(e){db=null}}
+  if(db)return;
+  db=migrate({});if(raw==null)return;
+  badRaw=raw;
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+    if(k&&k.indexOf(KEY+'_corrupt_')===0&&localStorage.getItem(k)===raw){badKey=k;break}}}catch(e){}
+  if(!badKey){const k=KEY+'_corrupt_'+Date.now();try{localStorage.setItem(k,raw);badKey=k}catch(e){}}
+  holdSave=!badKey; // เก็บสำเนาไม่ได้ (เครื่องเต็ม) → ยังไม่บันทึกทับจนกว่าผู้ใช้จะเลือกเอง
+})();
+function save(){if(holdSave){toast('ยังไม่บันทึก — ข้อมูลเดิมเสียและยังไม่ได้เก็บสำเนา ดูกล่องแจ้งเตือนด้านบน',4000);return}
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('บันทึกในเครื่องไม่ได้ — สำรองข้อมูลไว้ด้วย')}}
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:2});
@@ -538,15 +555,40 @@ $('saveRate').onclick=()=>{const key=$('r_from').value,r={};
 function renderSettings(key){renderGen();renderRateForm(key||rateEntry(pk(periodOf(new Date()))).from);renderHist()}
 
 /* ---- สำรองข้อมูล ---- */
+function markBackup(){lsSet(LASTBK,String(Date.now()));renderNotice()}
 $('bkCopy').onclick=async()=>{const t=JSON.stringify(db);$('bkTxt').value=t;
-  try{await navigator.clipboard.writeText(t);toast('คัดลอกข้อมูลแล้ว')}catch(e){$('bkTxt').select();toast('กดค้างที่กล่องแล้วคัดลอกเอง')}};
+  try{await navigator.clipboard.writeText(t);markBackup();toast('คัดลอกข้อมูลแล้ว')}catch(e){$('bkTxt').select();toast('กดค้างที่กล่องแล้วคัดลอกเอง')}};
 $('bkLoad').onclick=e=>{let d,j;try{j=JSON.parse($('bkTxt').value)}catch(_){toast('ไฟล์สำรองเปิดไม่ได้ (ไม่ใช่ไฟล์ของแอปนี้)',4000);return}
-  try{d=cleanDb(j)}catch(x){toast('ไฟล์สำรองไม่ถูกต้อง: '+x.message+' — ไม่ได้กู้',4000);return}
-  confirmBtn(e.target,'ยืนยัน? (ทับข้อมูลเดิม)',()=>{db=d;save();P=periodOf(new Date());renderSettings();refresh();toast(`กู้แล้ว ${Object.keys(d.records).length} วัน`)})};
+  try{d=cleanDb(j,true)}catch(x){toast('ไฟล์สำรองไม่ถูกต้อง: '+x.message+' — ไม่ได้กู้',4000);return}
+  confirmBtn(e.target,'ยืนยัน? (ทับข้อมูลเดิม)',()=>{db=d;holdSave=false;badRaw=null;save();renderNotice();P=periodOf(new Date());renderSettings();refresh();toast(`กู้แล้ว ${Object.keys(d.records).length} วัน`)})};
 
 $('bkDown').onclick=()=>{try{const b=new Blob([JSON.stringify(db)],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=`สำรองค่าแรง-${ymd(new Date())}.json`;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast('ดาวน์โหลดแล้ว')}catch(e){toast('ดาวน์โหลดไม่ได้ ใช้คัดลอกแทน')}};
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);markBackup();toast('ดาวน์โหลดแล้ว')}catch(e){toast('ดาวน์โหลดไม่ได้ ใช้คัดลอกแทน')}};
+
+/* ---- กล่องแจ้งเตือน: ข้อมูลเดิมเสีย / ถึงเวลาสำรอง ---- */
+function backupDue(){if(!Object.keys(db.records).length)return 0;
+  const now=Date.now(),last=+lsGet(LASTBK)||0,snz=+lsGet(SNOOZE)||0;
+  if(snz>now)return 0;
+  if(!last)return -1;
+  const d=Math.floor((now-last)/864e5);return d>=BK_DAYS?d:0}
+function renderNotice(){const n=$('notice');
+  if(badRaw!=null){n.innerHTML=`<div class="notice bad"><b class="k">⚠️ ข้อมูลเดิมในเครื่องเปิดไม่ได้ (ข้อมูลเสีย)</b><br>`+
+    (badKey?'แอปไม่ได้ลบข้อมูลเดิม — เก็บสำเนาไว้ในเครื่องแล้ว ตอนนี้แสดงหน้าว่างให้ก่อน':
+      'เครื่องเต็ม เก็บสำเนาไม่ได้ แอปจึงยังไม่บันทึกอะไรทับข้อมูลเดิม — กด "คัดลอกข้อมูลเดิม" แล้ววางเก็บในไลน์/โน้ตก่อน')+
+    `<br>ถ้ามีไฟล์สำรอง ไปที่ ⚙️ ตั้งค่า → เปิดไฟล์สำรอง → กู้ข้อมูล<div class="row"><button id="ntCopy">คัดลอกข้อมูลเดิม</button>`+
+    (badKey?'<button id="ntOk">รับทราบ</button>':'<button class="danger" id="ntNew">เริ่มใหม่ (ทับข้อมูลเดิม)</button>')+`</div></div>`;
+    $('ntCopy').onclick=async()=>{$('bkTxt').value=badRaw;try{await navigator.clipboard.writeText(badRaw);toast('คัดลอกข้อมูลเดิมแล้ว')}
+      catch(e){toast('คัดลอกเองจากกล่องในหน้าตั้งค่า',3000);document.querySelector('.tabs [data-v="set"]').click();$('bkTxt').select()}};
+    if($('ntOk'))$('ntOk').onclick=()=>{badRaw=null;renderNotice()};
+    if($('ntNew'))$('ntNew').onclick=e=>confirmBtn(e.target,'แน่ใจ? ข้อมูลเดิมจะหาย',()=>{holdSave=false;badRaw=null;save();renderNotice();toast('เริ่มใหม่แล้ว')});
+    return}
+  const due=backupDue();
+  if(!due){n.innerHTML='';return}
+  n.innerHTML=`<div class="notice"><b class="k">💾 ${due<0?'ยังไม่เคยสำรองข้อมูล':`ไม่ได้สำรองข้อมูลมา ${due} วันแล้ว`}</b><br>ข้อมูลอยู่ในเครื่องนี้เครื่องเดียว ถ้าเครื่องหายหรือล้างเบราว์เซอร์ ข้อมูลจะหายไปด้วย`+
+    `<div class="row"><button class="primary" id="ntBk">⬇ ดาวน์โหลดไฟล์สำรอง</button><button id="ntLater">ไว้ทีหลัง</button></div></div>`;
+  $('ntBk').onclick=()=>$('bkDown').click();
+  $('ntLater').onclick=()=>{lsSet(SNOOZE,String(Date.now()+3*864e5));renderNotice()}}
 $('bkOpen').onclick=()=>$('bkFile').click();
 $('bkFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('bkTxt').value=await f.text();e.target.value='';
   toast('โหลดไฟล์แล้ว — กด "กู้ข้อมูล" เพื่อยืนยัน');$('bkLoad').scrollIntoView({behavior:'smooth',block:'center'})};
@@ -558,7 +600,7 @@ document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-v]')
   if(b.dataset.v==='set')renderSettings();refresh();window.scrollTo(0,0)};
 
 function refresh(){renderHead();renderCal();renderSum()}
-refresh();
+refresh();renderNotice();
 /* ---- แอปบนมือถือ: ใช้ออฟไลน์ + ขอให้เครื่องเก็บข้อมูลถาวร ---- */
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
