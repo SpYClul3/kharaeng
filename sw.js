@@ -1,5 +1,5 @@
 // เปลี่ยนเลขเวอร์ชันทุกครั้งที่อัปไฟล์ใหม่ เพื่อให้มือถือโหลดของใหม่
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'kharaeng-' + VERSION;
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
@@ -7,7 +7,8 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  // ลบเฉพาะแคชเก่าของแอปนี้ (ขึ้นต้นด้วย kharaeng-) — แอปอื่นบนโดเมนเดียวกันใช้แคชร่วมที่นี่ ห้ามลบของเขา
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('kharaeng-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
