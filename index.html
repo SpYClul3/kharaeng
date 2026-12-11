@@ -323,7 +323,8 @@ function confirmBtn(b,label,fn){if(b.dataset.sure){delete b.dataset.sure;b.textC
 /* ---- รอบเงินเดือน ---- */
 function cutDate(y,m){const last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(+db.settings.cut||31,last))}
 function period(y,m){const end=cutDate(y,m),start=addD(cutDate(y,m-1),1);return{y:end.getFullYear(),m:end.getMonth(),start,end}}
-function periodOf(d){let p=period(d.getFullYear(),d.getMonth());if(d>p.end)p=period(d.getFullYear(),d.getMonth()+1);return p}
+function periodOf(d){const day=new Date(d.getFullYear(),d.getMonth(),d.getDate()); // เทียบเฉพาะวันที่ ไม่สนเวลา (วันตัดรอบทั้งวันยังอยู่รอบเดิม)
+  let p=period(day.getFullYear(),day.getMonth());if(day>p.end)p=period(day.getFullYear(),day.getMonth()+1);return p}
 const pk=p=>`${p.y}-${String(p.m+1).padStart(2,'0')}`;
 const pkLabel=k=>{if(k===FIRST)return'เริ่มต้น';const[y,m]=k.split('-').map(Number);return`รอบ ${MS[m-1]} ${String(y+543).slice(2)}`};
 let P=periodOf(new Date());
