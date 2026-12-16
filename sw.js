@@ -1,5 +1,5 @@
 // เปลี่ยนเลขเวอร์ชันทุกครั้งที่อัปไฟล์ใหม่ เพื่อให้มือถือโหลดของใหม่
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'kharaeng-' + VERSION;
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 

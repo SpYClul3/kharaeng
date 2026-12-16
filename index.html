@@ -193,6 +193,10 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
       <label class="f">ชื่อ (แสดงบนสลิป)</label><input id="g_name" placeholder="ชื่อเล่น / ชื่อจริง">
       <label class="f">ตัดรอบทุกวันที่</label><input type="number" min="1" max="31" id="g_cut">
       <p class="muted" style="margin-top:5px">ตัดรอบ 25 = รอบ พ.ย. คือ 26 ต.ค. – 25 พ.ย. (ใส่ 31 = สิ้นเดือน)</p>
+      <label class="f">เพดานวันลาที่ได้ค่าแรงต่อปี (นับ ม.ค.–ธ.ค.)</label>
+      <div class="row"><div><label class="f">ลาป่วย (วัน/ปี)</label><input type="number" inputmode="decimal" min="0" step="0.5" id="g_capSick" placeholder="ว่าง = ไม่จำกัด"></div>
+      <div><label class="f">ลากิจ (วัน/ปี)</label><input type="number" inputmode="decimal" min="0" step="0.5" id="g_capLeave" placeholder="ว่าง = ไม่จำกัด"></div></div>
+      <p class="muted" style="margin-top:5px">กฎหมายแรงงาน: ลาป่วยได้ค่าจ้างไม่เกิน 30 วันทำงานต่อปี · ลากิจตามข้อบังคับบริษัท (ขั้นต่ำ 3 วัน) — วันลาที่เกินเพดานคิดเป็นไม่ได้ค่าแรง</p>
       <button class="primary" id="saveGen" style="width:100%;margin-top:12px">บันทึกข้อมูลของฉัน</button>
     </div>
 
@@ -201,6 +205,7 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
       <p class="muted">ตั้งอัตราแล้วล็อกไว้กับรอบ — แก้อัตราใหม่ รอบก่อนหน้าไม่เปลี่ยนตาม</p>
       <label class="f">เริ่มใช้ตั้งแต่รอบ</label>
       <select id="r_from"></select>
+      <p class="muted" id="r_fromNote" style="margin-top:5px"></p>
 
       <label class="f" style="color:var(--text);margin-top:14px">💵 ค่าแรง & OT</label>
       <div class="row"><div><label class="f">ค่าแรง / วัน</label><input type="number" inputmode="decimal" id="r_wage"></div>
@@ -232,7 +237,7 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
         <div><label class="f">ลากิจ</label><select id="r_paidLeave"><option value="0">ไม่ได้</option><option value="1">ได้</option></select></div>
         <div><label class="f">พักร้อน</label><select id="r_paidVac"><option value="1">ได้</option><option value="0">ไม่ได้</option></select></div>
       </div>
-      <p class="muted" style="margin-top:4px">ลากิจครึ่งวัน ได้ค่าแรงครึ่งวัน ส่วนค่าข้าว/ค่ารถตามที่ตั้งไว้ในหัวข้อค่าข้าว & ค่ารถ</p>
+      <p class="muted" style="margin-top:4px">ลากิจครึ่งวัน: ครึ่งที่มาทำงานได้ค่าแรงปกติ ครึ่งที่ลาได้ค่าแรงเมื่อตั้ง ลากิจ = ได้ (ไม่ได้ = รับครึ่งวัน) ส่วนค่าข้าว/ค่ารถตามที่ตั้งไว้ในหัวข้อค่าข้าว & ค่ารถ · เพดานวันลาต่อปีตั้งได้ในหัวข้อข้อมูลของฉัน</p>
 
       <button class="primary" id="saveRate" style="width:100%;margin-top:14px">บันทึกอัตรา</button>
     </div>
@@ -292,6 +297,7 @@ textarea.csv{font-family:monospace;font-size:12px;height:120px;margin-top:8px}
 <div class="toast" id="toast"></div>
 
 <script>
+/* @calc-start — ส่วนข้อมูลและการคำนวณ tests/test.js ดึงส่วนนี้ไปทดสอบ */
 const KEY='attpay_me_v1';
 const ST={work:'มาทำงาน',sick:'ลาป่วย',leave:'ลากิจ',hm:'ลากิจครึ่งเช้า',ha:'ลากิจครึ่งบ่าย',vac:'ลาพักร้อน',absent:'ขาด',off:'หยุด',hol:'นักขัตฤกษ์',hwork:'ทำงานวันหยุด'};
 const STD={hol:'หยุด ได้ค่าแรง 1 เท่า',hwork:'ได้ค่าแรง 2 เท่า'};
@@ -302,7 +308,7 @@ const DOW=['อา','จ','อ','พ','พฤ','ศ','ส'];
 const DAYN=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
 const RF=['wage','otRate','ot1','ot2','meal','travel','otMeal','halfMeal','halfTravel','ssoRate','ssoOT','ssoMin','ssoMax','paidSick','paidLeave','paidVac','hotRate'];
 const DEF_R={wage:400,otRate:'',ot1:3,ot2:4,meal:50,travel:60,otMeal:40,halfMeal:'',halfTravel:'',ssoRate:5,ssoOT:0,ssoMin:83,ssoMax:875,paidSick:1,paidLeave:0,paidVac:1,hotRate:''};
-const DEF_G={name:'',cut:25,week:6};
+const DEF_G={name:'',cut:25,week:6,capSick:30,capLeave:''}; // เพดานวันลาที่ได้ค่าแรง/ปี: ลาป่วย 30 วันทำงานตามกฎหมาย · ลากิจ ว่าง = ไม่จำกัด
 const FIRST='0000-00';
 
 /* ---- ข้อมูล + ย้ายจากเวอร์ชันเก่า ---- */
@@ -311,6 +317,7 @@ function migrate(d){
   const out={settings:{...DEF_G},rateHist:[],records:d.records||{},extras:d.extras||{}};
   const s=d.settings||{};
   out.settings.name=s.name||'';out.settings.cut=+s.cut||25;out.settings.week=+s.week||6;
+  if(s.capSick!==undefined)out.settings.capSick=s.capSick;if(s.capLeave!==undefined)out.settings.capLeave=s.capLeave;
   if(Array.isArray(d.rateHist)&&d.rateHist.length)out.rateHist=d.rateHist.map(h=>({from:h.from,r:{...DEF_R,...h.r}}));
   else{const r={...DEF_R};RF.forEach(f=>{if(s[f]!==undefined)r[f]=s[f]});out.rateHist=[{from:FIRST,r}]}
   out.rateHist.sort((a,b)=>a.from<b.from?-1:1);
@@ -331,7 +338,9 @@ function cleanDb(d,strict){
   const s=d.settings||{};
   if(s.name!=null&&typeof s.name!=='string'&&typeof s.name!=='number')bad('ชื่อไม่ถูกต้อง');
   const cut=Math.round(m.settings.cut);
-  out.settings={name:String(m.settings.name).slice(0,100),cut:cut>=1&&cut<=31?cut:25,week:isNum(m.settings.week)?+m.settings.week:6};
+  const capV=(v,def)=>v===''?'':v==null?def:isNum(v)&&+v>=0?+v:def; // ค่าเพี้ยน → ใช้ค่าเริ่มต้น (ไม่ทำให้ข้อมูลทั้งก้อนเปิดไม่ได้)
+  out.settings={name:String(m.settings.name).slice(0,100),cut:cut>=1&&cut<=31?cut:25,week:isNum(m.settings.week)?+m.settings.week:6,
+    capSick:capV(m.settings.capSick,30),capLeave:capV(m.settings.capLeave,'')};
   for(const[k,x]of Object.entries(m.records)){
     if(!DKEY.test(k)||!isObj(x))bad('วันที่ในข้อมูลไม่ถูกต้อง');
     if(typeof x.s!=='string'||!/^[a-z]{1,12}$/.test(x.s)||x.s in Object.prototype)bad('สถานะในข้อมูลไม่ถูกต้อง');
@@ -408,24 +417,40 @@ function ratesFor(key){const e=rateEntry(key),r={...DEF_R,...e.r};const o={};RF.
 const canOT=s=>s==='work'||s==='hm'||s==='hwork'; // ลาเช้า กลับมาทำบ่าย ทำ OT ต่อได้
 const workFrac=s=>s==='work'||s==='hwork'?1:(s==='hm'||s==='ha')?0.5:0;
 // วันหยุด (ค่าแรงรายวัน): นักขัตฤกษ์ไม่ได้ทำงาน = 1 เท่า, ทำงานวันหยุด = 2 เท่า, OT วันหยุด = 3 เท่าของค่าแรงต่อชั่วโมง
-function dayPay(x,r){
-  const f=workFrac(x.s),hw=x.s==='hwork';
-  const wf=hw?0:f||((x.s==='sick'&&r.paidSick)||(x.s==='leave'&&r.paidLeave)||(x.s==='vac'&&r.paidVac)?1:0);
+/* วันลาที่ได้ค่าแรงตามที่ตั้งไว้ (ก่อนคิดเพดานต่อปี): ลากิจครึ่งวัน = ครึ่งที่ลา 0.5 วัน */
+function leaveReq(x,r){return x.s==='sick'?(r.paidSick?1:0):x.s==='leave'?(r.paidLeave?1:0):(x.s==='hm'||x.s==='ha')?(r.paidLeave?0.5:0):x.s==='vac'?(r.paidVac?1:0):0}
+/* paidLv = วันลาที่ได้ค่าแรงหลังคิดเพดานแล้ว (ไม่ส่ง = ไม่มีเพดาน) */
+function dayPay(x,r,paidLv){
+  const f=workFrac(x.s),hw=x.s==='hwork',lvReq=leaveReq(x,r),lv=paidLv==null?lvReq:paidLv;
+  // ค่าแรง = ส่วนที่มาทำงาน + ส่วนที่ลาแบบได้ค่าแรง · ลากิจครึ่งวัน: ลาได้เงิน = เต็มวัน, ลาไม่ได้เงิน = ครึ่งวัน
+  const wf=hw?0:f+lv;
   const hp=x.s==='hol'?1:hw?2:0,hpay=hp*r.wage;
   const hasOT=canOT(x.s)&&x.ot>0, hrs=hasOT?(x.ot==1?r.ot1:r.ot2):0, otH=hw?0:hrs, hotH=hw?hrs:0;
   const dm=f===1?r.meal:f?r.hMeal:0, dt=f===1?r.travel:f?r.hTravel:0;
   const meal=f?(num(x.meal)??dm):0, travel=f?(num(x.travel)??dt):0;
   const otMeal=hasOT?(num(x.otMeal)??r.otMeal):0;
   const adj=f&&(num(x.meal)!=null||num(x.travel)!=null||(hasOT&&num(x.otMeal)!=null));
-  return{f,wf,wage:wf*r.wage,hp,hpay,otH,ot:otH*r.otRate,hotH,hot:hotH*r.hotRate,meal,travel,otMeal,hasOT,adj,
+  return{f,wf,lvReq,lv,lvOver:lvReq-lv,wage:wf*r.wage,hp,hpay,otH,ot:otH*r.otRate,hotH,hot:hotH*r.hotRate,meal,travel,otMeal,hasOT,adj,
     total:wf*r.wage+hpay+otH*r.otRate+hotH*r.hotRate+meal+travel+otMeal};
 }
 
+/* ---- เพดานวันลาที่ได้ค่าแรงต่อปี (ปีปฏิทิน ม.ค.–ธ.ค.) — นับตามลำดับวันที่ วันที่เกินเพดานไม่ได้ค่าแรง ---- */
+const capKind=s=>s==='sick'?'sick':(s==='leave'||s==='hm'||s==='ha')?'leave':null;
+const capOf=kind=>{const v=kind==='sick'?db.settings.capSick:db.settings.capLeave;return v===''||v==null||!isFinite(+v)?null:+v};
+const dOf=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+/* Map วันที่ → {kind, req, paid, over, used, cap} ของปีนั้น · override: ใช้ x แทนรายการของวัน k (ดูตัวอย่างก่อนบันทึก) */
+function capLedger(year,k0,x0){const rec=k0?{...db.records,[k0]:x0}:db.records,out=new Map(),used={sick:0,leave:0};
+  Object.keys(rec).filter(k=>k.slice(0,4)===String(year)&&rec[k]).sort().forEach(k=>{const x=rec[k],kind=capKind(x.s);if(!kind)return;
+    const req=leaveReq(x,ratesFor(pk(periodOf(dOf(k))))),cap=capOf(kind),paid=cap==null?req:Math.max(0,Math.min(req,cap-used[kind]));
+    used[kind]+=paid;out.set(k,{kind,req,paid,over:req-paid,used:used[kind],cap})});
+  return out}
+function capPaid(){const memo=new Map();return k=>{const y=k.slice(0,4);if(!memo.has(y))memo.set(y,capLedger(y));const e=memo.get(y).get(k);return e?e.paid:undefined}}
+
 function calc(p){
-  const key=pk(p),r=ratesFor(key),c={};Object.keys(ST).forEach(k=>c[k]=0);c.ot1=c.ot2=0;
+  const key=pk(p),r=ratesFor(key),c={},paidOf=capPaid(),over={sick:0,leave:0};Object.keys(ST).forEach(k=>c[k]=0);c.ot1=c.ot2=0;
   const L={base:0,hol:0,hwork:0,ot:0,hot:0,meal:0,travel:0,otMeal:0};let paidDays=0,workDays=0,otHours=0,hotHours=0,adjDays=0;
-  for(let d=new Date(p.start);d<=p.end;d=addD(d,1)){const x=db.records[ymd(d)];if(!x||!ST[x.s])continue;c[x.s]++;
-    const v=dayPay(x,r);paidDays+=v.wf;workDays+=v.f;otHours+=v.otH;hotHours+=v.hotH;if(v.adj)adjDays++;
+  for(let d=new Date(p.start);d<=p.end;d=addD(d,1)){const k=ymd(d),x=db.records[k];if(!x||!ST[x.s])continue;c[x.s]++;
+    const v=dayPay(x,r,paidOf(k));paidDays+=v.wf;if(v.lvOver)over[capKind(x.s)]+=v.lvOver;workDays+=v.f;otHours+=v.otH;hotHours+=v.hotH;if(v.adj)adjDays++;
     if(v.hasOT){x.ot==1?c.ot1++:c.ot2++}
     L.base+=v.wage;L.ot+=v.ot;L.hot+=v.hot;L.meal+=v.meal;L.travel+=v.travel;L.otMeal+=v.otMeal;
     if(x.s==='hol')L.hol+=v.hpay;else L.hwork+=v.hpay}
@@ -434,8 +459,21 @@ function calc(p){
   // ประกันสังคม: ค่าแรงวันหยุดนักขัตฤกษ์นับเป็นค่าแรง ส่วนเงินทำงานวันหยุดและ OT วันหยุดนับเมื่อเลือก "ค่าแรง + OT"
   const ssoBase=L.base+L.hol+(r.ssoOT?L.ot+L.hwork+L.hot:0);
   let sso=0;if(ssoBase>0){sso=Math.round(ssoBase*r.ssoRate/100);sso=Math.max(sso,r.ssoMin);if(r.ssoMax)sso=Math.min(sso,r.ssoMax)}
-  return{key,c,r,paidDays,workDays,otHours,hotHours,otDays:c.ot1+c.ot2,adjDays,L,ex,exAdd,exDed,gross,ssoBase,sso,net:gross-sso-exDed};
+  return{key,c,r,paidDays,workDays,otHours,hotHours,otDays:c.ot1+c.ot2,adjDays,L,ex,exAdd,exDed,gross,ssoBase,sso,net:gross-sso-exDed,over};
 }
+
+/* ---- อัตราย้อนหลัง: รอบที่ผ่านไปแล้วและมีข้อมูล ที่สลิปจะเปลี่ยน ---- */
+const curKey=()=>pk(periodOf(new Date()));
+function nextFrom(key){const h=db.rateHist.find(h=>h.from>key);return h?h.from:null}
+function dataKeys(){const s=new Set(Object.keys(db.extras));for(const k of Object.keys(db.records))s.add(pk(periodOf(dOf(k))));return s}
+/* ถ้าอัตราตั้งแต่ key (ถึงก่อน until) เปลี่ยน รอบไหนที่ผ่านไปแล้ว (ก่อนรอบปัจจุบัน) และมีข้อมูลจะเปลี่ยนบ้าง → {from,to,n} หรือ null */
+function pastImpact(key,until){const cur=curKey(),end=until&&until<cur?until:cur;
+  const ks=[...dataKeys()].filter(k=>k>=key&&k<end).sort();return ks.length?{from:ks[0],to:ks[ks.length-1],n:ks.length}:null}
+const normR=v=>v===''||v==null?'':String(+v);
+const sameRate=(a,b)=>RF.every(f=>normR(a[f])===normR(b[f]));
+/* รอบเริ่มต้นของฟอร์มแก้อัตรา: มีข้อมูลรอบก่อน ๆ แล้ว = รอบปัจจุบัน (ไม่ไปแก้ย้อนหลัง) · ยังไม่มี = อัตราที่ใช้อยู่ */
+function defaultFromKey(){const cur=curKey(),e=rateEntry(cur);if(e.from===cur)return cur;return[...dataKeys()].some(k=>k<cur)?cur:e.from}
+/* @calc-end */
 
 /* ---- หน้าจอ ---- */
 function renderHead(){document.querySelectorAll('.pLabel').forEach(e=>e.textContent=pLabel(P));
@@ -479,6 +517,7 @@ function renderSum(){
     `<tr class="sub"><td colspan="2">รวมรายรับ</td><td class="r">${fmt(c.gross)}</td></tr>`+
     `<tr class="ded"><td>หัก ประกันสังคม</td><td class="muted">${fmt(c.ssoBase)} × ${esc(r.ssoRate)}%${r.ssoMax&&c.sso===r.ssoMax?' (เต็มเพดาน)':''}</td><td class="r">−${fmt(c.sso)}</td></tr>`+exDedRows+
     `<tr class="sum"><td colspan="2">รับสุทธิ</td><td class="r">${fmt(c.net)}</td></tr>`+
+    (c.over.sick||c.over.leave?`<tr><td colspan="3" style="color:var(--sick)">⚠️ ${[c.over.sick?`ลาป่วยเกินเพดาน ${fmt(capOf('sick'))} วัน/ปี: ${fmt(c.over.sick)} วันในรอบนี้ไม่ได้ค่าแรง`:'',c.over.leave?`ลากิจเกินเพดาน ${fmt(capOf('leave'))} วัน/ปี: ${fmt(c.over.leave)} วันในรอบนี้ไม่ได้ค่าแรง`:''].filter(Boolean).join(' · ')}</td></tr>`:'')+
     `<tr><td colspan="3" class="muted">OT ถึง 20.20: ${c.c.ot1} วัน · OT ถึง 21.20: ${c.c.ot2} วัน · ลาป่วย ${c.c.sick} · ลากิจ ${c.c.leave} · กิจครึ่งเช้า ${c.c.hm} · กิจครึ่งบ่าย ${c.c.ha} · พักร้อน ${c.c.vac} · ขาด ${c.c.absent}${c.c.hol||c.c.hwork?` · นักขัตฤกษ์ ${c.c.hol} · ทำงานวันหยุด ${c.c.hwork}`:''}<br>ใช้อัตรา: ${esc(pkLabel(r.from))}${r.from===FIRST?'':' เป็นต้นไป'}</td></tr>`;
   $('exList').innerHTML=c.ex.length?c.ex.map(e=>`<div class="ex-item"><span>${esc(e.label)}</span><span class="amt ${e.amt<0?'neg':'pos'}">${e.amt<0?'−':'+'}${fmt(Math.abs(e.amt))}</span><button class="danger sm" data-exdel="${esc(e.id)}">ลบ</button></div>`).join(''):'<p class="muted">ยังไม่มีรายการ</p>';
   let rows='';for(let i=0;i<6;i++){const p=period(P.y,P.m-i),x=calc(p);
@@ -494,10 +533,10 @@ $('exAdd').onclick=()=>{const label=$('exLabel').value.trim(),amt=+$('exAmt').va
 $('exList').onclick=e=>{const b=e.target.closest('[data-exdel]');if(!b)return;
   confirmBtn(b,'ยืนยัน?',()=>{const k=pk(P);db.extras[k]=(db.extras[k]||[]).filter(x=>x.id!==b.dataset.exdel);if(!db.extras[k].length)delete db.extras[k];save();refresh();toast('ลบแล้ว')})};
 
-function csv(){const r=ratesFor(pk(P)),q=v=>`"${String(v).replace(/"/g,'""')}"`;
+function csv(){const r=ratesFor(pk(P)),q=v=>`"${String(v).replace(/"/g,'""')}"`,paidOf=capPaid();
   const out=[['วันที่','สถานะ','OT','ชม.OT','ค่าแรง','ค่า OT','ค่าข้าว','ค่ารถ','ค่าข้าว OT','รวมวันนี้','หมายเหตุ'].join(',')];
-  for(let d=new Date(P.start);d<=P.end;d=addD(d,1)){const x=db.records[ymd(d)];if(!x||!ST[x.s])continue;const v=dayPay(x,r);
-    out.push([ymd(d),ST[x.s],v.hasOT?OTL[x.ot].d:'',v.otH+v.hotH,v.wage+v.hpay,v.ot+v.hot,v.meal,v.travel,v.otMeal,v.total,x.note||''].map(q).join(','))}
+  for(let d=new Date(P.start);d<=P.end;d=addD(d,1)){const x=db.records[ymd(d)];if(!x||!ST[x.s])continue;const v=dayPay(x,r,paidOf(ymd(d)));
+    out.push([ymd(d),ST[x.s],v.hasOT?OTL[x.ot].d:'',v.otH+v.hotH,v.wage+v.hpay,v.ot+v.hot,v.meal,v.travel,v.otMeal,v.total,[x.note||'',v.lvOver?'เกินเพดานวันลา ไม่ได้ค่าแรง':''].filter(Boolean).join(' · ')].map(q).join(','))}
   const t=calc(P);out.push('');t.ex.forEach(e=>out.push([e.amt>0?'เพิ่ม':'หัก',e.label,Math.abs(e.amt)].map(q).join(',')));
   out.push(['รวมรายรับ',t.gross].map(q).join(','),['ประกันสังคม',t.sso].map(q).join(','),['รับสุทธิ',t.net].map(q).join(','));
   return out.join('\n')}
@@ -512,7 +551,8 @@ function openSheet(k){shK=k;const x=db.records[k];shS=x?.s||'work';shOT=x?.ot||0
   $('adjBox').open=!!(x&&(x.meal!=null||x.travel!=null||x.otMeal!=null));
   $('shTitle').textContent=`วัน${DAYN[dt.getDay()]}ที่ ${d} ${MONTHS[m-1]} ${y+543}`;
   $('shSub').textContent=x?'แก้ไขรายการเดิม':'ยังไม่ได้บันทึก';
-  $('shDel').style.visibility=x?'visible':'hidden';drawChips();$('sheetBg').classList.add('on')}
+  const del=$('shDel');delete del.dataset.sure;del.textContent=`ล้างวันที่ ${d} ${MS[m-1]}`;
+  del.style.visibility=x?'visible':'hidden';drawChips();$('sheetBg').classList.add('on')}
 function draft(){return{s:shS,ot:canOT(shS)?shOT:0,meal:num($('adMeal').value),travel:num($('adTravel').value),otMeal:num($('adOtMeal').value)}}
 function drawChips(){const r=shR;
   $('stChips').innerHTML=Object.entries(ST).map(([k,v])=>`<button class="chip ${shS===k?'on':''}" data-s="${esc(k)}">${esc(v)}${STD[k]?`<small>${esc(STD[k])}</small>`:''}</button>`).join('');
@@ -523,9 +563,10 @@ function drawChips(){const r=shR;
   $('adOtMealBox').style.visibility=canOT(shS)&&shOT?'visible':'hidden';
   $('adMeal').placeholder=fmt(f===1?r.meal:r.hMeal);$('adTravel').placeholder=fmt(f===1?r.travel:r.hTravel);$('adOtMeal').placeholder=fmt(r.otMeal);
   updPrev()}
-function updPrev(){const v=dayPay(draft(),shR);
+function updPrev(){const x=draft(),e=capKind(x.s)?capLedger(shK.slice(0,4),shK,x).get(shK):null,v=dayPay(x,shR,e?e.paid:undefined);
   $('shPrev').innerHTML=`วันนี้ได้ <b style="color:var(--work)">${fmt(v.total)}</b> บาท (ก่อนหักประกันสังคม)`+
-    (v.total?`<br>ค่าแรง ${fmt(v.wage+v.hpay)}${v.hp===2?' (2 เท่า)':''}${v.ot?` · OT ${fmt(v.ot)}`:''}${v.hot?` · OT วันหยุด ${fmt(v.hot)}`:''}${v.meal?` · ข้าว ${fmt(v.meal)}`:''}${v.travel?` · รถ ${fmt(v.travel)}`:''}${v.otMeal?` · ข้าว OT ${fmt(v.otMeal)}`:''}`:'')}
+    (v.total?`<br>ค่าแรง ${fmt(v.wage+v.hpay)}${v.hp===2?' (2 เท่า)':''}${v.ot?` · OT ${fmt(v.ot)}`:''}${v.hot?` · OT วันหยุด ${fmt(v.hot)}`:''}${v.meal?` · ข้าว ${fmt(v.meal)}`:''}${v.travel?` · รถ ${fmt(v.travel)}`:''}${v.otMeal?` · ข้าว OT ${fmt(v.otMeal)}`:''}`:'')+
+    (e&&e.over?`<br><span style="color:var(--sick)">⚠️ เกินเพดาน${e.kind==='sick'?'ลาป่วย':'ลากิจ'} ${fmt(e.cap)} วัน/ปี${e.paid?` — ได้ค่าแรง ${fmt(e.paid)} วัน`:' — วันนี้ไม่ได้ค่าแรง'}</span>`:'')}
 ['adMeal','adTravel','adOtMeal'].forEach(id=>$(id).oninput=updPrev);
 $('stChips').onclick=e=>{const b=e.target.closest('[data-s]');if(b){shS=b.dataset.s;if(!canOT(shS))shOT=0;drawChips()}};
 $('otChips').onclick=e=>{const b=e.target.closest('[data-o]');if(b){shOT=+b.dataset.o;drawChips()}};
@@ -535,7 +576,8 @@ $('sheetBg').onclick=e=>{if(e.target.id==='sheetBg')closeSheet()};
 $('shSave').onclick=()=>{const d=draft(),f=workFrac(d.s),rec={s:d.s,ot:d.ot,note:$('shNote').value.trim()};
   if(f){if(d.meal!=null)rec.meal=d.meal;if(d.travel!=null)rec.travel=d.travel;if(d.ot&&d.otMeal!=null)rec.otMeal=d.otMeal}
   db.records[shK]=rec;save();closeSheet();refresh();toast('บันทึกแล้ว')};
-$('shDel').onclick=()=>{delete db.records[shK];save();closeSheet();refresh();toast('ล้างแล้ว')};
+$('shDel').onclick=e=>{const k=shK,[,m,d]=k.split('-').map(Number);
+  confirmBtn(e.currentTarget||$('shDel'),`แตะอีกครั้งเพื่อล้าง ${d} ${MS[m-1]}`,()=>{delete db.records[k];save();closeSheet();refresh();toast(`ล้างวันที่ ${d} ${MS[m-1]} แล้ว`)})};
 
 $('grid').onclick=e=>{const d=e.target.closest('[data-k]');if(d)openSheet(d.dataset.k)};
 $('todayBtn').onclick=()=>{const t=new Date();P=periodOf(t);refresh();openSheet(ymd(t))};
@@ -543,33 +585,47 @@ document.querySelectorAll('.prev').forEach(b=>b.onclick=()=>shift(-1));
 document.querySelectorAll('.next').forEach(b=>b.onclick=()=>shift(1));
 
 /* ---- ตั้งค่า ---- */
-function renderGen(){$('g_name').value=db.settings.name;$('g_cut').value=db.settings.cut}
+function renderGen(){$('g_name').value=db.settings.name;$('g_cut').value=db.settings.cut;$('g_capSick').value=db.settings.capSick??'';$('g_capLeave').value=db.settings.capLeave??''}
 function fromOptions(){const now=periodOf(new Date()),keys=new Set();
   for(let i=-12;i<=3;i++)keys.add(pk(period(now.y,now.m+i)));db.rateHist.forEach(h=>keys.add(h.from));
   return[...keys].sort()}
 function renderRateForm(key){const sel=$('r_from'),cur=pk(periodOf(new Date()));
   sel.innerHTML=fromOptions().map(k=>{const p=k===FIRST?null:period(+k.slice(0,4),+k.slice(5)-1);
     return`<option value="${esc(k)}">${k===FIRST?'เริ่มต้น (ทุกรอบก่อนหน้า)':esc(pkLabel(k)+' ('+pRange(p)+')')}${k===cur?' · รอบปัจจุบัน':''}${db.rateHist.some(h=>h.from===k)?' ✓':''}</option>`}).join('');
-  sel.value=key;const r=rateEntry(key).r;RF.forEach(f=>$('r_'+f).value=r[f]??'')}
+  sel.value=key;const r=rateEntry(key).r;RF.forEach(f=>$('r_'+f).value=r[f]??'');
+  const im=pastImpact(key,nextFrom(key)),nt=$('r_fromNote');
+  nt.style.color=im?'var(--sick)':'';
+  nt.textContent=im?`⚠️ ${key===FIRST?'อัตราเริ่มต้นใช้กับรอบเก่า':'รอบนี้ผ่านไปแล้ว'} — ถ้าแก้ตัวเลขแล้วบันทึก สลิป${im.from===im.to?pkLabel(im.from):pkLabel(im.from)+' ถึง '+pkLabel(im.to)}ที่บันทึกไว้จะเปลี่ยนตาม (ต้องการเฉพาะรอบนี้เป็นต้นไป ให้เลือกรอบปัจจุบัน)`
+    :key===FIRST?'อัตราเริ่มต้น ใช้กับทุกรอบที่ยังไม่มีอัตราอื่น':`มีผลตั้งแต่${pkLabel(key)}เป็นต้นไป · รอบก่อนหน้าไม่เปลี่ยน`}
 $('r_from').onchange=e=>renderRateForm(e.target.value);
 function renderHist(){const cur=pk(periodOf(new Date()));
   $('rateHist').innerHTML=db.rateHist.slice().reverse().map((h,i,a)=>{const r={...DEF_R,...h.r};const next=a[i-1];
     const span=next?`ถึง ${esc(pkLabel(prevKey(next.from)))}`:'เป็นต้นไป';
     return`<div class="hist-item"><div><div class="k">${esc(pkLabel(h.from))} ${h.from===FIRST?'':span}${rateEntry(cur)===h?'<span class="tag">ใช้อยู่</span>':''}</div>
       <div class="muted">ค่าแรง ${fmt(r.wage)} · OT ${r.otRate===''?'อัตโนมัติ':fmt(r.otRate)+'/ชม.'} · ข้าว ${fmt(r.meal)} · รถ ${fmt(r.travel)} · ข้าว OT ${fmt(r.otMeal)} · ครึ่งวัน ข้าว ${r.halfMeal===''?'½':fmt(r.halfMeal)} รถ ${r.halfTravel===''?'½':fmt(r.halfTravel)} · ปกส. ${esc(r.ssoRate)}% · OT วันหยุด ${r.hotRate===''||r.hotRate==null?'อัตโนมัติ':fmt(r.hotRate)+'/ชม.'}</div></div>
-      <div class="row" style="flex:0 0 auto"><button class="sm" data-hedit="${esc(h.from)}">แก้</button>${db.rateHist.length>1?`<button class="danger sm" data-hdel="${esc(h.from)}">ลบ</button>`:''}</div></div>`}).join('')}
+      <div class="row" style="flex:0 0 auto"><button class="sm" data-hedit="${esc(h.from)}">แก้</button>${h.from!==FIRST?`<button class="danger sm" data-hdel="${esc(h.from)}">ลบ</button>`:''}</div></div>`}).join('')+
+    '<p class="muted" style="margin-top:6px">อัตรา "เริ่มต้น" ลบไม่ได้ (ใช้กับรอบเก่าทั้งหมด) — แก้ตัวเลขได้ด้วยปุ่ม "แก้"</p>'}
 function prevKey(k){const y=+k.slice(0,4),m=+k.slice(5)-1;return pk(period(y,m-1))}
 $('rateHist').onclick=e=>{const ed=e.target.closest('[data-hedit]'),dl=e.target.closest('[data-hdel]');
   if(ed){renderRateForm(ed.dataset.hedit);$('r_from').scrollIntoView({behavior:'smooth',block:'center'})}
-  if(dl)confirmBtn(dl,'ยืนยัน?',()=>{db.rateHist=db.rateHist.filter(h=>h.from!==dl.dataset.hdel);
-    if(db.rateHist[0].from!==FIRST)db.rateHist[0].from=FIRST;save();renderSettings();refresh();toast('ลบแล้ว — รอบนั้นใช้อัตราก่อนหน้าแทน')})};
-$('saveGen').onclick=()=>{db.settings.name=$('g_name').value.trim();let c=Math.round(+$('g_cut').value);db.settings.cut=c>=1&&c<=31?c:25;save();P=periodOf(new Date());refresh();renderSettings();toast('บันทึกแล้ว')};
+  if(dl){const key=dl.dataset.hdel;if(key===FIRST||db.rateHist.length<2){toast('อัตราเริ่มต้นลบไม่ได้ — แก้ตัวเลขแทน');return}
+    confirmBtn(dl,'ยืนยัน?',()=>{const h=db.rateHist.find(h=>h.from===key),prev=rateEntry(prevKey(key));
+      const im=h&&prev&&prev!==h&&!sameRate(h.r,prev.r)?pastImpact(key,nextFrom(key)):null;
+      if(im&&!confirm(`⚠️ ลบอัตรานี้แล้วสลิปย้อนหลังจะเปลี่ยน\n${im.from===im.to?pkLabel(im.from):pkLabel(im.from)+' ถึง '+pkLabel(im.to)} (${im.n} รอบ ที่ผ่านไปแล้ว) จะกลับไปใช้อัตรา${pkLabel(prev.from)}\n\nยืนยันลบ?`))return;
+      db.rateHist=db.rateHist.filter(h=>h.from!==key);
+      if(db.rateHist[0].from!==FIRST)db.rateHist[0].from=FIRST;save();renderSettings();refresh();toast('ลบแล้ว — รอบนั้นใช้อัตราก่อนหน้าแทน')})}};
+$('saveGen').onclick=()=>{const cap=id=>{const v=$(id).value.trim();return v===''?'':isNum(v)&&+v>=0?+v:null},cs=cap('g_capSick'),cl=cap('g_capLeave');
+  if(cs===null||cl===null){toast('เพดานวันลาต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป หรือเว้นว่าง');return}
+  db.settings.capSick=cs;db.settings.capLeave=cl;
+  db.settings.name=$('g_name').value.trim();let c=Math.round(+$('g_cut').value);db.settings.cut=c>=1&&c<=31?c:25;save();P=periodOf(new Date());refresh();renderSettings();toast('บันทึกแล้ว')};
 $('saveRate').onclick=()=>{const key=$('r_from').value,r={};
   RF.forEach(f=>{const v=$('r_'+f).value;r[f]=BLANK_OK.includes(f)&&v===''?'':(v===''?0:+v)});
+  const im=sameRate(r,rateEntry(key).r)?null:pastImpact(key,nextFrom(key));
+  if(im&&!confirm(`⚠️ อัตรานี้จะเปลี่ยนสลิปย้อนหลัง\n${im.from===im.to?pkLabel(im.from):pkLabel(im.from)+' ถึง '+pkLabel(im.to)} (${im.n} รอบ ที่ผ่านไปแล้ว)\n\nถ้าต้องการให้มีผลเฉพาะรอบนี้เป็นต้นไป กด "ยกเลิก" แล้วเลือก "เริ่มใช้ตั้งแต่รอบ" เป็นรอบปัจจุบัน\n\nยืนยันเปลี่ยนสลิปย้อนหลัง?`))return;
   const ex=db.rateHist.find(h=>h.from===key);if(ex)ex.r=r;else db.rateHist.push({from:key,r});
   db.rateHist.sort((a,b)=>a.from<b.from?-1:1);save();refresh();renderSettings(key);
   toast(key===FIRST?'บันทึกอัตราเริ่มต้นแล้ว':`ใช้อัตรานี้ตั้งแต่${pkLabel(key)}`)};
-function renderSettings(key){renderGen();renderRateForm(key||rateEntry(pk(periodOf(new Date()))).from);renderHist()}
+function renderSettings(key){renderGen();renderRateForm(key||defaultFromKey());renderHist()}
 
 /* ---- สำรองข้อมูล ---- */
 function markBackup(){lsSet(LASTBK,String(Date.now()));renderNotice()}
@@ -579,9 +635,20 @@ $('bkLoad').onclick=e=>{let d,j;try{j=JSON.parse($('bkTxt').value)}catch(_){toas
   try{d=cleanDb(j,true)}catch(x){toast('ไฟล์สำรองไม่ถูกต้อง: '+x.message+' — ไม่ได้กู้',4000);return}
   confirmBtn(e.target,'ยืนยัน? (ทับข้อมูลเดิม)',()=>{db=d;holdSave=false;badRaw=null;save();renderNotice();P=periodOf(new Date());renderSettings();refresh();toast(`กู้แล้ว ${Object.keys(d.records).length} วัน`)})};
 
-$('bkDown').onclick=()=>{try{const b=new Blob([JSON.stringify(db)],{type:'application/json'}),a=document.createElement('a');
-  a.href=URL.createObjectURL(b);a.download=`สำรองค่าแรง-${ymd(new Date())}.json`;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),2000);markBackup();toast('ดาวน์โหลดแล้ว')}catch(e){toast('ดาวน์โหลดไม่ได้ ใช้คัดลอกแทน')}};
+/* ส่งไฟล์สำรอง: มือถือที่แชร์ไฟล์ได้ (iPhone/Android) เปิดเมนูแชร์ให้บันทึกลงไฟล์/ไลน์/ไดรฟ์ · ไม่ได้ = ดาวน์โหลด
+   คืน 'shared' | 'downloaded' | 'cancel' */
+async function shareOrDownload(name,txt){let file=null;try{file=new File([txt],name,{type:'application/json'})}catch(e){}
+  let can=false;try{can=!!(file&&navigator.share&&navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
+  if(can){try{await navigator.share({files:[file],title:'ไฟล์สำรองค่าแรง'});return'shared'}catch(e){if(e&&e.name==='AbortError')return'cancel'}}
+  const b=new Blob([txt],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return'downloaded'}
+/* นับว่าสำรองแล้วเมื่อผู้ใช้ยืนยันว่าบันทึกไฟล์ได้จริงเท่านั้น (แอปบนหน้าจอโฮมของ iPhone อาจไม่บันทึกไฟล์ให้) */
+function askSaved(how){const yes=confirm(how==='shared'?'บันทึกไฟล์สำรองเรียบร้อยแล้วใช่ไหม?\n\nกด "ตกลง" เมื่อบันทึกลงแอปไฟล์ / ไลน์ / ไดรฟ์ แล้ว\nกด "ยกเลิก" ถ้ายังไม่ได้บันทึก — แอปจะเตือนต่อ'
+    :'เห็นไฟล์สำรองในเครื่องแล้วใช่ไหม?\n\niPhone: แอปไฟล์ → ดาวน์โหลด · Android: โฟลเดอร์ Download\n\nกด "ตกลง" เมื่อเห็นไฟล์แล้ว\nกด "ยกเลิก" ถ้าไม่เห็น — แอปจะเตือนต่อ (ใช้ "คัดลอกข้อมูล" วางเก็บในไลน์/โน้ตแทนได้)');
+  if(yes){markBackup();toast('บันทึกการสำรองแล้ว')}else toast('ยังไม่นับว่าสำรอง — แอปจะเตือนต่อ',3000)}
+$('bkDown').onclick=async()=>{let how;try{how=await shareOrDownload(`สำรองค่าแรง-${ymd(new Date())}.json`,JSON.stringify(db))}catch(e){toast('ดาวน์โหลดไม่ได้ ใช้คัดลอกแทน');return}
+  if(how==='cancel'){toast('ยกเลิกแล้ว — ยังไม่ได้สำรอง');return}
+  setTimeout(()=>askSaved(how),how==='downloaded'?800:0)};
 
 /* ---- กล่องแจ้งเตือน: ข้อมูลเดิมเสีย / ถึงเวลาสำรอง ---- */
 function backupDue(){if(!Object.keys(db.records).length)return 0;
